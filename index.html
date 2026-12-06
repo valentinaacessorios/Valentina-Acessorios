@@ -241,7 +241,7 @@ body.menu #side{transform:none}
 button.b.h-nv{width:100%;margin-top:12px;background:#2fd2ec;color:#06485f;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}.h-nv svg{width:22px;height:22px}
 .h-pr{display:flex;align-items:center;gap:10px}.h-pr>div{min-width:0}.h-th{flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:#fff;border:1px solid var(--line);display:block}.h-th img,.h-th .ph,.h-th svg{width:100%;height:100%;object-fit:cover;display:block}
 .hx{margin-top:8px}.hx button{padding:8px 16px;min-height:0}
-<style>button.b.sh{width:52px;min-width:52px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}button.b.sh svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+button.b.sh{width:52px;min-width:52px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}button.b.sh svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
 <style>/* identidade visual da loja */
 .sd-head{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,.15)}.sd-id{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.sd-logo{background:#000;border-radius:14px;padding:0;margin-bottom:14px;overflow:hidden;border:1px solid rgba(212,175,55,.45)}.sd-logo img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;object-position:center}
 #slogan{margin:6px 0 0;font-size:15px;font-style:italic;font-weight:600;color:#ffd24a;text-shadow:0 0 10px rgba(255,200,60,.45)}
@@ -259,6 +259,7 @@ button.b.h-nv{width:100%;margin-top:12px;background:#2fd2ec;color:#06485f;font-w
 .lc-s input.lc-c[readonly]{cursor:pointer}
 .lc-s td.cr{padding:5px 3px;font-weight:700;min-width:84px;font-size:11px}.lc-s td.cr small{display:block;font-size:10.5px}
 .lc-s tr.tt td{background:#eefafd;font-weight:700;padding:9px 4px}
+.lc-x{display:inline-block;margin-top:1px;padding:0 7px;font-size:13px;line-height:14px;font-weight:400;color:#9db6bf;cursor:pointer}.lc-x:active{color:var(--bad)}
 .lc-s th[data-ano],.lc-s td[data-ano]{cursor:pointer}.lc-s th[data-ano]{text-decoration:underline dotted}
 .lc-pos{color:var(--ok)}.lc-neg{color:var(--bad)}
 .lc-t{width:100%;border-collapse:collapse;font-size:10.5px}
@@ -278,6 +279,7 @@ button.b.h-nv{width:100%;margin-top:12px;background:#2fd2ec;color:#06485f;font-w
 .lc-vl{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;margin-bottom:14px}
 .lc-vi{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}.lc-vi:first-child{border-top:0}
 .lc-vi small{display:block;color:var(--mut);font-size:12px}.lc-vi small.g{color:var(--ok);font-weight:600}
+[hidden]{display:none!important}
 #fpPrint{display:none}#fpPrint .r{display:flex;justify-content:space-between}#fpPrint hr{border:0;border-top:1px dashed #000;margin:8px 0}#fpPrint h3{text-align:center;margin:0 0 4px}
 @media print{body.fpp>*:not(#fpPrint){display:none!important}body.fpp #fpPrint{display:block!important;color:#000;background:#fff;font:14px/1.5 monospace;width:80mm;margin:0 auto;padding:6mm}body.fpp{padding-left:0!important;background:#fff!important}}
 </style>
@@ -1162,11 +1164,13 @@ const Core = (function (root) {
     abrir('Nova compra', `
       <form id="f" class="form">
         ${pickerHtml()}
-        <div class="hint">Esta compra manual <b>não baixa o estoque</b>. Para vender fiado com baixa no estoque, use Vender e escolha Fiado.</div>
+        <div class="hint">Esta compra manual <b>não baixa o estoque</b>. Para vender fiado com baixa no estoque, use Vender e escolha Fiado. O lucro entra no Histórico de lucros <b>quando o cliente pagar</b>.</div>
         <div class="sec" style="margin:4px 0 0">Produtos adquiridos</div>
         <div id="linhas" class="form"></div>
         <button type="button" class="btn" data-act="addItem">＋ Adicionar outro produto</button>
         <div class="saldo-box" style="margin:0"><small class="mut" id="resQtd"></small><b id="resTotal">R$ 0,00</b><small class="mut">valor total da compra</small></div>
+        <label>Custo total dos produtos (R$) <small class="mut">opcional</small><input name="custo" inputmode="numeric" data-money placeholder="0,00"></label>
+        <div class="hint" style="margin-top:-6px">Lucro = valor da compra − custo. Se deixar vazio, tudo o que o cliente pagar conta como lucro.</div>
         <label>Data da compra<input type="date" name="data" value="${hoje()}" max="${hoje()}" required></label>
         <details><summary>Prazo para pagar: ${prazo()} dias (mudar)</summary><div class="form" style="margin-top:8px">
           <label>Vencimento do pagamento<input type="date" name="venc" value="${addDias(hoje(), prazo())}" required></label>
@@ -1208,7 +1212,7 @@ const Core = (function (root) {
       if (f.get('venc') < f.get('data')) return toast('Vencimento anterior à compra');
       FD().movs.push({ id: uid(), clienteId: id, tipo: 'compra', valor, itens,
         desc: itens.map(i => `${fmtQtd(i.qtd)}x ${i.nome}`).join(', '),
-        data: f.get('data'), venc: f.get('venc'), ts: Date.now() });
+        data: f.get('data'), venc: f.get('venc'), ts: Date.now(), custo: Math.min(valor, parseMoney(f.get('custo') || '0') || 0) });
       salvar(); toast('Compra registrada'); voltar(id);
     };
   }
@@ -1709,7 +1713,8 @@ const Core = (function (root) {
     FD().clientes.push(c); salvar(); return c;
   }
   function situ() { const o = {}; FD().clientes.forEach(c => situacaoCompras(FD().movs, c.id).forEach(m => { o[m.id] = m; })); return o; }
-  return { render, cli, fmtTel, confereLimite, lancaCompra, removeCompra, addCli, situ, pagos, brl, hoje,
+  function manuais() { return FD().movs.filter(m => m.tipo === 'compra' && !m.saleId).map(m => ({ id: m.id, valor: m.valor, custo: m.custo || 0, data: m.data, ts: m.ts, nome: (cli(m.clienteId) || {}).nome || '', desc: m.desc })); }
+  return { manuais, render, cli, fmtTel, confereLimite, lancaCompra, removeCompra, addCli, situ, pagos, brl, hoje,
     receber: cid => formPagamento(cid), clientes: () => FD().clientes, saldo: id => conta(id).saldo, prazo,
     temFiado: () => FD().clientes.length > 0 || FD().movs.length > 0 };
 
@@ -1742,7 +1747,8 @@ function lcFiLine(s,sit){const m=sit[s.fid];if(!m)return '<small>sem registro no
 const lcLuc=s=>r2((+s.total||0)-s.items.reduce((a,i)=>a+i.qtd*(+i.custo||0),0));
 const lcVend=()=>{const pg=FP.pagos(),o=[];db.sales.filter(s=>!s.canc).forEach(s=>{
  if(s.pay!='fia'){o.push({s,d:dkey(s.ts),fat:+s.total||0,luc:lcLuc(s),p:s.pay});return}
- const T=+s.total||0,L=lcLuc(s);o.push({s,d:dkey(s.ts),fat:T,luc:0,p:'fia'});(pg[s.fid]||[]).forEach(x=>{const f=T?x.valor/100/T:0;o.push({s,d:x.data,fat:0,luc:r2(L*f),p:'fia',so:1,pg:r2(x.valor/100)})})});return o};
+ const T=+s.total||0,L=lcLuc(s);o.push({s,d:dkey(s.ts),fat:T,luc:0,p:'fia'});(pg[s.fid]||[]).forEach(x=>{const f=T?x.valor/100/T:0;o.push({s,d:x.data,fat:0,luc:r2(L*f),p:'fia',so:1,pg:r2(x.valor/100)})})});
+ FP.manuais().forEach(m=>{const T=m.valor,L=T-m.custo,ps=pg[m.id]||[];ps.forEach(x=>{const f=T?x.valor/T:0,s={id:'caderno',cliente:m.nome,items:[],ts:new Date(x.data+'T12:00:00').getTime()};o.push({s,d:x.data,fat:0,luc:r2(L*f/100),p:'fia',so:1,man:1,pg:r2(x.valor/100)})})});const oc=db.cfg.lucroOcultos||[];return o.filter(v=>!oc.includes(+v.d.slice(0,4)))};
 const lcR=v=>R(v).replace(/ /g,''),lcP2=n=>String(n).padStart(2,'0'),lcTr=(t,n)=>String(t).slice(0,n);
 const lcPrev=k=>{if(k.length==4)return String(+k-1);let y=+k.slice(0,4),m=+k.slice(5,7)-1;if(!m){m=12;y--}return y+'-'+lcP2(m)};
 const lcLab=k=>k.length==4?k:k.length==7?LC_MS[+k.slice(5)-1]+'/'+k.slice(2,4):k.slice(8)+'/'+k.slice(5,7);
@@ -1756,14 +1762,14 @@ function lcNum(s){s=String(s).trim().replace(/[^\d,.\-]/g,'');if(!s||s=='-')retu
 function lcAgg(L,len){const o={};L.forEach(v=>{const k=v.d.slice(0,len),a=o[k]||(o[k]={fat:0,luc:0,n:0});a.fat+=v.fat;a.luc+=v.luc;if(!v.so)a.n++});return o}
 function lcPorPag(L){const o={};lcPags().forEach(p=>o[p.id]={fat:0,luc:0,n:0});L.forEach(v=>{const a=o[v.p]||o.din;a.fat+=v.fat;a.luc+=v.luc;if(!v.so)a.n++});return o}
 const lcSoma=(o,f)=>Object.keys(o).reduce((t,k)=>t+o[k][f],0);
-function lcAnos(L){const a=new Set(L.map(v=>+v.d.slice(0,4)));(db.cfg.lucroAnos||[]).forEach(y=>a.add(+y));const h=+dkey(Date.now()).slice(0,4);a.add(h);if(a.size<2)a.add(h-1);return[...a].sort((x,y)=>x-y)}
+function lcAnos(L){const oc=db.cfg.lucroOcultos||[],a=new Set(L.map(v=>+v.d.slice(0,4)));(db.cfg.lucroAnos||[]).forEach(y=>{if(!oc.includes(+y))a.add(+y)});const h=+dkey(Date.now()).slice(0,4);a.add(h);if(a.size<2&&!oc.includes(h-1))a.add(h-1);return[...a].sort((x,y)=>x-y)}
 function lcDados(){const L=lcVend(),anos=lcAnos(L),M=lcAgg(L,7),man=db.cfg.lucroManual||{};
  if(!anos.includes(lcDe))lcDe=anos.length>1?anos[anos.length-2]:anos[0];
  if(!anos.includes(lcPara))lcPara=anos[anos.length-1];
  const val=(y,m)=>{const k=y+'-'+lcP2(m);return k in man?man[k]:(M[k]?M[k].luc:null)};return{L,anos,M,man,val}}
-function lcCres(d,p){if(d===null||p===null)return '—';const df=p-d,pc=d?df/Math.abs(d)*100:null,c=df>0?'lc-pos':df<0?'lc-neg':'';
+function lcCres(d,p){if(d===null||p===null||lcDe==lcPara)return '—';const df=p-d,pc=d?df/Math.abs(d)*100:null,c=df>0?'lc-pos':df<0?'lc-neg':'';
  return `<span class="${c}">${df>=0?'+':'−'}${lcR(Math.abs(df))}</span><small class="${c}">${lcPct(pc)}</small>`}
-function lcCresT(d,p){if(d===null||p===null)return '-';const df=p-d,pc=d?df/Math.abs(d)*100:null;return (df>=0?'+':'-')+money(Math.abs(df))+(pc===null?'':' ('+lcPctT(pc)+')')}
+function lcCresT(d,p){if(d===null||p===null||lcDe==lcPara)return '-';const df=p-d,pc=d?df/Math.abs(d)*100:null;return (df>=0?'+':'-')+money(Math.abs(df))+(pc===null?'':' ('+lcPctT(pc)+')')}
 const lcTopo=pdf=>`<div class="lc-top"><button class="b s bord" id="lcBack" type="button">← Voltar</button>${pdf?'<button class="b" id="lcPdf" type="button">Baixar PDF</button>':''}</div>`;
 
 function lcPlanHtml(){const{L,anos,M,man,val}=lcDados(),hoje=dkey(Date.now()),mk=hoje.slice(0,7),yk=+hoje.slice(0,4);
@@ -1772,7 +1778,7 @@ function lcPlanHtml(){const{L,anos,M,man,val}=lcDados(),hoje=dkey(Date.now()),mk
  <div class="card" style="padding:14px 10px"><h2 style="padding:0 6px">Lucro por mês - comparativo entre anos</h2><p class="dica">Os valores vêm das vendas do sistema (valor da venda menos o preço de compra de cada produto, já com os descontos). Vendas canceladas não entram.</p>
  <div class="fg"><label>Comparar<select id="lcDe">${anos.map(a=>`<option ${a==lcDe?'selected':''}>${a}</option>`).join('')}</select></label><label>com<select id="lcPara">${anos.map(a=>`<option ${a==lcPara?'selected':''}>${a}</option>`).join('')}</select></label></div>
  <button class="b s bord" id="lcEdit" type="button" style="width:100%;margin-bottom:12px">${lcEdit?'Concluir edição':'Editar valores'}</button>
- <div class="tw"><table class="lc-s"><tr><th>MÊS</th>${anos.map(a=>`<th data-ano="${a}">${a}</th>`).join('')}<th>CRESCIMENTO</th></tr>`;
+ <div class="tw"><table class="lc-s"><tr><th>MÊS</th>${anos.map(a=>`<th data-ano="${a}">${a}${a!=yk?`<br><span class="lc-x" data-xano="${a}" role="button" aria-label="Excluir ${a} da análise" title="Excluir ${a} da análise">×</span>`:''}</th>`).join('')}<th>CRESCIMENTO</th></tr>`;
  const tot={};anos.forEach(a=>tot[a]=0);let tD=0,tP=0,tem=false;
  for(let m=1;m<=12;m++){h+=`<tr><td class="m">${LC_MES[m-1]}</td>`;
   anos.forEach(a=>{const v=val(a,m),k=a+'-'+lcP2(m),mn=k in man;if(v!==null)tot[a]+=v;
@@ -1807,11 +1813,17 @@ function lcVendHtml(d,pid){const P=lcPags(),sit=FP.situ(),L=lcVendData(d,pid),fa
  let h=lcTopo(1)+`<div class="hero"><div class="h-l">VENDAS · ${lcTit(d).toUpperCase()}</div><div class="h-v">${R(fat)}</div><div class="h-s">${nome} · ${NV} venda${NV==1?'':'s'}</div><div class="h-c"><div><span>Lucro</span><b>${R(luc)}</b></div><div><span>Margem</span><b>${fat?(luc/fat*100).toFixed(1).replace('.',','):'0'}%</b></div></div></div>`;
  for(const g of P.filter(p=>pid=='all'||p.id==pid)){const G=L.filter(v=>(v.p==g.id)||(g.id=='din'&&!P.some(p=>p.id==v.p))),sub=G.reduce((a,v)=>a+v.fat,0);
   h+=`<div class="lc-sh" style="background:${g.c}"><span>${g.n} · ${G.filter(v=>!v.so).length} venda${G.filter(v=>!v.so).length==1?'':'s'}</span><span>${R(sub)}</span></div><div class="lc-vl">`
-  +(G.map(v=>{const s=v.s;if(v.so)return `<div class="lc-vi"><div><b>Recebimento · venda nº ${s.id}</b><small>${lcData(v.d)}${s.cliente?' · '+esc(s.cliente):''}</small><small>cliente pagou ${R(v.pg)}</small></div><div style="text-align:right"><b>—</b><small class="g">lucro ${R(v.luc)}</small></div></div>`;return `<div class="lc-vi"><div><b>Venda nº ${s.id}</b><small>${d.length==10?'':s.ts?dkey(s.ts).slice(8)+'/'+dkey(s.ts).slice(5,7)+' · ':''}${hora(s.ts)}${s.cliente?' · '+esc(s.cliente):''}</small><small>${s.items.map(i=>i.qtd+'x '+esc(i.ref)).join(', ')}</small>${s.desc?`<small>desconto ${R(s.desc)}</small>`:''}</div>
+  +(G.map(v=>{const s=v.s;if(v.so)return `<div class="lc-vi"><div><b>${v.man?'Pagamento <sup title="compra manual (caderno)" style="color:#8a98a0;font-size:10px;font-weight:700">M</sup>':'Recebimento · venda nº '+s.id}</b><small>${lcData(v.d)}${s.cliente?' · '+esc(s.cliente):''}</small>${v.man?'':`<small>cliente pagou ${R(v.pg)}</small>`}</div><div style="text-align:right"><b>${v.man?R(v.pg):'—'}</b><small class="g">lucro ${R(v.luc)}</small></div></div>`;return `<div class="lc-vi"><div><b>Venda nº ${s.id}</b><small>${d.length==10?'':s.ts?dkey(s.ts).slice(8)+'/'+dkey(s.ts).slice(5,7)+' · ':''}${hora(s.ts)}${s.cliente?' · '+esc(s.cliente):''}</small><small>${s.items.map(i=>i.qtd+'x '+esc(i.ref)).join(', ')}</small>${s.desc?`<small>desconto ${R(s.desc)}</small>`:''}</div>
    <div style="text-align:right"><b>${R(v.fat)}</b><small class="g">lucro ${g.id=='fia'?'só ao receber':R(v.luc)}</small>${g.id=='fia'?lcFiLine(s,sit):''}<button class="b s sm" data-rc="${s.id}" type="button" style="margin-top:4px">Comprovante</button></div></div>`}).join('')||'<div class="lc-vi" style="color:var(--mut)">Nenhuma venda neste período.</div>')+'</div>'}
  return h}
 
 function rLuc(){const v=lcNav[lcNav.length-1]||{t:'plan'};$('#lcView').innerHTML=v.t=='plan'?lcPlanHtml():v.t=='det'?lcDetHtml(v.kind,v.key):lcVendHtml(v.d,v.p)}
+function lcExcluirAno(y){if(y==+dkey(Date.now()).slice(0,4))return alert('O ano atual não pode ser excluído da análise.');
+ const m=db.cfg.lucroManual||{},n=Object.keys(m).filter(k=>k.startsWith(y+'-')).length;
+ if(!confirm('Excluir '+y+' do histórico de análise?\n\nO ano sai da planilha e dos comparativos'+(n?' e os '+n+' valor(es) digitado(s) à mão nele são apagados':'')+'.\nAs vendas continuam guardadas no sistema (estoque, relatórios e Fiado não mudam).\nPara voltar, use "+ Adicionar ano".'))return;
+ db.cfg.lucroOcultos=[...new Set([...(db.cfg.lucroOcultos||[]),y])];
+ Object.keys(m).forEach(k=>{if(k.startsWith(y+'-'))delete m[k]});
+ db.cfg.lucroAnos=(db.cfg.lucroAnos||[]).filter(a=>+a!=y);save();rLuc()}
 function lcGo(v){lcNav.push(v);rLuc();scrollTo(0,0)}
 function lcBack(){lcNav.pop();rLuc();scrollTo(0,0)}
 $('#lcView').addEventListener('click',e=>{const t=e.target,v=lcNav[lcNav.length-1]||{t:'plan'};
@@ -1819,9 +1831,11 @@ $('#lcView').addEventListener('click',e=>{const t=e.target,v=lcNav[lcNav.length-
  if(t.closest('#lcPdf'))return v.t=='plan'?lcPdfPlan():v.t=='det'?lcPdfDet(v.kind,v.key):lcPdfVend(v.d,v.p);
  if(t.closest('#lcEdit')){lcEdit=!lcEdit;return rLuc()}
  if(t.closest('#lcAddAno')){const y=+$('#lcNovoAno').value;if(!(y>=2000&&y<=2100))return alert('Informe um ano válido.');
+  if((db.cfg.lucroOcultos||[]).includes(y)){db.cfg.lucroOcultos=db.cfg.lucroOcultos.filter(a=>a!=y);save()}
   if(!lcAnos(lcVend()).includes(y)){db.cfg.lucroAnos=db.cfg.lucroAnos||[];db.cfg.lucroAnos.push(y);save()}lcPara=y;return rLuc()}
  const fr=t.closest('[data-fr]');if(fr){show('fiado');FP.receber(fr.dataset.fr);return}
  const rc=t.closest('[data-rc]');if(rc){const s=db.sales.find(x=>x.id==rc.dataset.rc);if(s)openRec(s);return}
+ const xa=t.closest('[data-xano]');if(xa){lcExcluirAno(+xa.dataset.xano);return}
  if(v.t=='plan'){if(t.classList.contains('lc-c')&&!lcEdit)return lcGo({t:'det',kind:'mes',key:t.dataset.k});
   const a=t.closest('[data-ano]');if(a)lcGo({t:'det',kind:'ano',key:a.dataset.ano});return}
  const c=t.closest('[data-d]');if(!c)return;
@@ -1864,7 +1878,7 @@ function lcPdfVend(d,pid){const P=lcPags(),sit=FP.situ(),L=lcVendData(d,pid),fat
   rows.push({b:1,s:11,g:6,c:[[40,g.n+' - '+G.filter(v=>!v.so).length+' venda'+(G.filter(v=>!v.so).length==1?'':'s')+' - '+money(sub)+' (lucro '+money(lu)+')']]});
   if(!G.length){rows.push({s:9,g:6,c:[[40,'Nenhuma venda neste periodo.']]});continue}
   rows.push({b:1,s:8,g:4,c:[[40,mes?'Data/hora':'Hora'],[110,'Venda'],[160,'Itens'],[410,'Total'],[480,'Lucro']]});
-  G.forEach(v=>{const s=v.s,fi=g.id=='fia';if(v.so){rows.push({s:8,g:2,c:[[40,lcData(v.d).slice(0,5)],[110,'n '+s.id],[160,'Recebimento '+money(v.pg)+(s.cliente?' ('+lcTr(s.cliente,24)+')':'')],[410,'-'],[480,money(v.luc)]]});return}const m=fi?sit[s.fid]:null,stx=fi?(m?(m.quitada?'Pago':m.pago>0?'Falta '+money(m.resta/100):'Em aberto'):'-'):'';rows.push({s:8,g:2,c:[[40,(mes?dkey(s.ts).slice(8)+'/'+dkey(s.ts).slice(5,7)+' ':'')+hora(s.ts)],[110,'n '+s.id],[160,lcTr(s.items.map(i=>i.qtd+'x '+i.ref).join(', ')+(s.cliente?' ('+s.cliente+')':''),fi?34:62)],...(fi?[[345,stx]]:[]),[410,money(v.fat)],[480,money(v.luc)]]})});
+  G.forEach(v=>{const s=v.s,fi=g.id=='fia';if(v.so){rows.push({s:8,g:2,c:[[40,lcData(v.d).slice(0,5)],[110,v.man?'M':'n '+s.id],[160,(v.man?'Pagamento de compra manual ':'Recebimento ')+money(v.pg)+(s.cliente?' ('+lcTr(s.cliente,24)+')':'')],[410,'-'],[480,money(v.luc)]]});return}const m=fi?sit[s.fid]:null,stx=fi?(m?(m.quitada?'Pago':m.pago>0?'Falta '+money(m.resta/100):'Em aberto'):'-'):'';rows.push({s:8,g:2,c:[[40,(mes?dkey(s.ts).slice(8)+'/'+dkey(s.ts).slice(5,7)+' ':'')+hora(s.ts)],[110,'n '+s.id],[160,lcTr(s.items.map(i=>i.qtd+'x '+i.ref).join(', ')+(s.cliente?' ('+s.cliente+')':''),fi?34:62)],...(fi?[[345,stx]]:[]),[410,money(v.fat)],[480,money(v.luc)]]})});
   rows.push({s:6,g:6,c:[]})}
  baixa(mkPdf(rows),'vendas-'+d+(pid=='all'?'':'-'+pid)+'.pdf')}
 
