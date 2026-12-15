@@ -639,6 +639,36 @@ function reciboCanvas(s,lgI){
  const x=c.getContext('2d');x.scale(SC,SC);x.fillStyle='#fff';x.fillRect(0,0,Wd+2*M,H+2*M);x.translate(M,M);
  let y=0;ops.forEach(o=>{o.d(x,y);y+=o.h});
  return c}
+const FPCV=1;
+function fiadoCanvas(d,lgI){
+ const SC=2,Wd=360,P=20,iw=Wd-2*P,F='Inter,"Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif',ops=[],mc=document.createElement('canvas').getContext('2d'),INK='#111',MUT='#7a8494',TX='#3f4756',lj=loja(),sg=db.cfg.slogan,ig=igFmt(db.cfg.insta);
+ const wrap=(t,f,mw)=>{mc.font=f;const o=[];let l='';String(t).split(' ').forEach(w=>{const n=l?l+' '+w:w;if(mc.measureText(n).width<=mw||!l)l=n;else{o.push(l);l=w}});if(l)o.push(l);return o};
+ const gap=h=>ops.push({h,d:()=>{}});
+ const line=(t,f,h,col,al)=>wrap(t,f,iw).forEach(l=>ops.push({h,d:(x,y)=>{x.font=f;x.fillStyle=col;x.textBaseline='middle';x.textAlign=al;x.fillText(l,al=='center'?Wd/2:al=='right'?Wd-P:P,y+h/2)}}));
+ const bar=()=>ops.push({h:3,d:(x,y)=>{x.fillStyle=TX;x.fillRect(0,y,Wd,3)}}),bar2=()=>ops.push({h:3,d:(x,y)=>{x.fillStyle=TX;x.fillRect(P,y,iw,3)}});
+ const th=lgI?Math.min(70,Math.round(Math.min(Wd*.46,lgI.width)/lgI.width*lgI.height)):56,hh=Math.max(th,92),igh=ig?54:0,HT=20+hh+igh+14;
+ ops.push({h:HT,d:(x,y)=>{x.fillStyle='#f3f7f9';x.fillRect(0,y,Wd,HT);x.fillStyle='#e1e8ec';x.fillRect(0,y+HT-1,Wd,1);y+=20;
+  if(lgI){const w=th/lgI.height*lgI.width;x.drawImage(lgI,P,y,Math.min(w,Wd*.46),th)}else{x.font='800 15px '+F;x.fillStyle=INK;x.textAlign='left';x.textBaseline='top';wrap(lj.toUpperCase(),x.font,Wd*.46).slice(0,3).forEach((l,k)=>x.fillText(l,P,y+k*19))}
+  x.textAlign='right';x.textBaseline='top';x.font='800 16px '+F;x.fillStyle=INK;x.fillText('COMPROVANTE DE',Wd-P,y+2);x.fillText('PAGAMENTO',Wd-P,y+20);
+  x.font='400 11px '+F;x.fillStyle=MUT;x.fillText('CLIENTE',Wd-P,y+48);
+  x.font='700 15px '+F;x.fillStyle=INK;let t=d.cliente||'Não informado';while(t.length>1&&x.measureText(t).width>Wd*.62)t=t.slice(0,-1);x.fillText(t,Wd-P,y+62);
+  if(ig){const yy=y+hh+14;x.textAlign='left';x.font='400 12px '+F;x.fillStyle=MUT;x.fillText('INSTAGRAM',P,yy);x.font='800 17px '+F;x.fillStyle=INK;x.fillText(ig,P,yy+17)}}});
+ if(d.ate){gap(10);line('Posição até o pagamento de '+d.ate,'400 13px '+F,20,MUT,'left')}
+ gap(16);line('COMPRAS ('+d.compras.length+')','700 15px '+F,22,INK,'left');gap(8);bar2();
+ if(!d.compras.length)line('Nenhuma compra registrada.','400 14px '+F,34,MUT,'left');
+ d.compras.forEach(c=>{const sub=wrap(c.itens,'400 12px '+F,iw),h=10+22+sub.length*17+10+(c.itens?0:-17*0);
+  ops.push({h,d:(x,y)=>{x.textBaseline='middle';x.textAlign='left';x.font='400 15px '+F;x.fillStyle=MUT;x.fillText(c.data,P,y+21);const w=x.measureText(c.data+' ').width;x.font='700 15px '+F;x.fillStyle=INK;x.fillText(c.valor,P+w,y+21);
+   if(c.quitada){x.textAlign='right';x.font='700 14px '+F;x.fillStyle='#1a7f37';x.fillText('✔ PAGA',Wd-P,y+21)}
+   x.textAlign='left';x.font='400 12px '+F;x.fillStyle=MUT;if(c.itens)sub.forEach((l,k)=>x.fillText(l,P,y+40+k*17));x.fillStyle='#eceff3';x.fillRect(P,y+h-1,iw,1)}})});
+ gap(16);line('PAGAMENTOS ('+d.pagos.length+')','700 15px '+F,22,INK,'left');gap(8);bar2();
+ if(!d.pagos.length)line('Nenhum pagamento registrado.','400 14px '+F,34,MUT,'left');
+ d.pagos.forEach(p=>ops.push({h:44,d:(x,y)=>{x.textBaseline='middle';x.font='700 15px '+F;x.fillStyle=INK;x.textAlign='left';x.fillText(p.data,P,y+22);x.font='400 15px '+F;x.textAlign='right';x.fillText(p.valor,Wd-P,y+22);x.fillStyle='#eceff3';x.fillRect(P,y+43,iw,1)}}));
+ gap(14);line('Total comprado: '+d.totC,'400 16px '+F,30,TX,'right');line('Total já pago: '+d.totP,'400 16px '+F,30,TX,'right');line('Restante: '+d.rest,'800 22px '+F,38,INK,'right');
+ if(d.pix)line('Chave Pix: '+d.pix,'400 14px '+F,26,MUT,'right');gap(20);
+ bar();gap(14);line(lj,'700 16px '+F,24,INK,'center');if(sg)line(sg,'italic 400 14px '+F,21,TX,'center');line('Emitido em '+dtExt(Date.now()),'400 14px '+F,22,MUT,'center');gap(20);
+ const H=ops.reduce((a,o)=>a+o.h,0),M=14,c=document.createElement('canvas');c.width=(Wd+2*M)*SC;c.height=(H+2*M)*SC;
+ const x=c.getContext('2d');x.scale(SC,SC);x.fillStyle='#fff';x.fillRect(0,0,Wd+2*M,H+2*M);x.translate(M,M);
+ let y=0;ops.forEach(o=>{o.d(x,y);y+=o.h});return c}
 const logoCarrega=()=>new Promise(r=>{const l=db.cfg.logo;if(!l)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=l});
 $('#recSh').onclick=()=>{if(!recS)return;try{logoCarrega().then(li=>reciboCanvas(recS,li).toBlob(b=>{if(!b)return alert('Não foi possível gerar a imagem do comprovante.');compartilhar(new File([b],'comprovante-compra-'+recS.id+'.png',{type:'image/png'}),'Comprovante de venda',false)},'image/png'))}catch(e){alert('Não foi possível gerar a imagem do comprovante.')}};
 
@@ -1443,15 +1473,36 @@ const Core = (function (root) {
     const t = montar(true);
     return t.length > 3000 ? montar(false) : t; // histórico muito longo: resume as compras, mantém TODOS os pagamentos
   }
+  function dadosComp(id, ateId) {
+    const c = cli(id), cs = ciclos(FD().movs, id);
+    let ext = (ateId ? cs.find(cy => cy.some(m => m.id === ateId)) : cs[cs.length - 1]) || [], ate = null;
+    if (ateId) { const k = ext.findIndex(m => m.id === ateId); if (k >= 0) { ate = ext[k]; ext = ext.slice(0, k + 1); } }
+    const compras = situacaoCompras(ext, id), pagos = ext.filter(m => m.tipo === 'pagamento');
+    const restante = ext.length ? Math.max(0, ext[ext.length - 1].saldoApos) : 0;
+    return {
+      cliente: c.nome, ate: ate ? fdata(ate.data) : '', totC: brl(somar(compras)), totP: brl(somar(pagos)), rest: brl(restante), pix: FD().config.pix || '',
+      compras: compras.map(m => ({ data: fdata(m.data), valor: brl(m.valor), quitada: !!m.quitada, itens: m.itens ? m.itens.map(i => fmtQtd(i.qtd) + 'x ' + i.nome).join(' · ') : (m.desc || '') })),
+      pagos: pagos.map(m => ({ data: fdata(m.data), valor: brl(m.valor) }))
+    };
+  }
+  let ultCompImg = null;
   function abrirComprovante(id, ateId) {
     const c = cli(id), txt = textoComprovante(id, ateId);
     abrir('Comprovante — ' + c.nome, `
-      <textarea id="txtOut" rows="14" readonly style="font-family:monospace;font-size:1.05rem;line-height:1.45">${esc(txt)}</textarea>
+      <div style="text-align:center;margin-bottom:10px"><img id="cmpImg" alt="Comprovante de pagamento" style="width:100%;max-width:390px;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.15);background:#fff;min-height:120px"></div>
       <a class="btn green block" style="text-align:center;text-decoration:none;line-height:1.9"${ANDROID ? '' : ' target="_blank" rel="noopener"'}
-        href="${zapUrl(c.telefone, txt)}">💬 Enviar pelo WhatsApp${c.telefone ? '' : ' (escolher contato)'}</a>
-      <div class="row" style="margin-top:8px"><button class="btn" data-act="copiarTxt">📋 Copiar</button>
-        <button class="btn" data-act="imprimirTxt">🖨 Imprimir</button></div>
+        href="${zapUrl(c.telefone, txt)}">Enviar comprovante no WhatsApp${c.telefone ? '' : ' (escolher contato)'}</a>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="compartilharComp" aria-label="Compartilhar comprovante" title="Compartilhar comprovante" style="flex:0 0 60px;min-width:60px;max-width:60px;padding-left:0;padding-right:0;background:#0a7ea4;color:#fff;border-color:#0a7ea4;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+        <button class="btn" data-act="imprimirTxt">Imprimir comprovante</button></div>
+      <details style="margin:10px 0"><summary style="cursor:pointer;padding:6px 0">Ver texto do comprovante</summary>
+      <textarea id="txtOut" rows="14" readonly style="font-family:monospace;font-size:1.05rem;line-height:1.45">${esc(txt)}</textarea>
+      <button class="btn block" data-act="copiarTxt" style="margin-top:8px">📋 Copiar texto</button></details>
       <button class="btn ghost block" data-act="voltar" data-id="${id}">Voltar ao cliente</button>`);
+    ultCompImg = null;
+    logoCarrega().then(li => {
+      const cv = fiadoCanvas(dadosComp(id, ateId), li), im = $('#cmpImg'); if (im) im.src = cv.toDataURL('image/png');
+      cv.toBlob(b => { if (b) ultCompImg = new File([b], 'comprovante-pagamentos-' + String(c.nome).replace(/\s+/g, '-').toLowerCase() + '.png', { type: 'image/png' }); }, 'image/png');
+    });
   }
   function imprimir(html) {
     const p = document.getElementById('fpPrint'); p.innerHTML = html; document.body.classList.add('fpp');
@@ -1742,6 +1793,7 @@ const Core = (function (root) {
     filtro(d) { filtroCli = d.f; render(); },
     relatorio() { formRelatorio(); },
     baixarPDF() { if (ultimoPDF) baixar(ultimoPDF.nome, ultimoPDF.pdf, 'application/pdf'); },
+    compartilharComp() { if (!ultCompImg) return toast('Aguarde a imagem carregar'); compartilhar(ultCompImg, 'Comprovante de pagamentos', false); },
     compartilharPDF() {
       if (!ultimoPDF) return;
       const arq = new File([ultimoPDF.pdf], ultimoPDF.nome, { type: 'application/pdf' });
