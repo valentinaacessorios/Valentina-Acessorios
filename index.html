@@ -1155,7 +1155,7 @@ const Core = (function (root) {
         ${ps.length ? ps.map(m => `<div class="item" data-act="cliente" data-id="${m.clienteId}" role="button" tabindex="0">
           <div class="av">${icone(m.forma)}</div>
           <div class="mid"><b>${esc((cli(m.clienteId) || {}).nome || '—')}</b><small>${fdata(m.data)} · ${rotulo(m.forma)}</small></div>
-          <div class="end"><b class="ok">+ ${brl(m.valor)}</b></div></div>`).join('')
+          <div class="end"><b class="ok">+ ${brl(m.valor)}</b></div><button class="mini" data-act="editMov" data-de="rec" data-id="${m.id}" title="Editar pagamento" style="background:none;border:0;font-size:1.05rem;cursor:pointer;padding:6px">✏️</button></div>`).join('')
           : '<div class="empty">Nenhum recebimento neste filtro.</div>'}
       </div>`;
   }
@@ -1826,9 +1826,10 @@ const Core = (function (root) {
         <form id="fe" class="form">
           <div class="hint">${esc((cli(m.clienteId) || {}).nome || '')} · ${icone(m.forma)} ${rotulo(m.forma)}</div>
           <label>Data do pagamento<input type="date" name="data" value="${m.data}" max="${hoje()}" required></label>
+          <label>Forma de pagamento<select name="forma">${Object.keys(FORMAS).map(k => `<option value="${k}" ${k === m.forma ? 'selected' : ''}>${FORMAS[k]}</option>`).join('')}</select></label>
           <label>Valor pago (R$)<input name="valor" inputmode="numeric" data-money required value="${inputMoney(m.valor)}" placeholder="0,00"></label>
           <button class="btn green block">Salvar alterações</button>
-          <button type="button" class="btn ghost" data-act="voltar" data-id="${m.clienteId}">Cancelar</button>
+          <button type="button" class="btn ghost" data-act="voltar" data-id="${d.de === 'rec' ? '' : m.clienteId}">Cancelar</button>
         </form>`);
       const form = $('#fe');
       form.onsubmit = e => {
@@ -1839,47 +1840,61 @@ const Core = (function (root) {
         const todos = FD().movs.filter(x => x.clienteId === m.clienteId);
         const dev = somar(todos.filter(x => x.tipo === 'compra')), pg = somar(todos.filter(x => x.tipo === 'pagamento')) - m.valor + valor;
         if (pg > dev) return toast('Valor maior que a dívida do cliente (' + brl(dev - (pg - valor)) + ' em aberto)');
-        m.valor = valor; m.data = data;
+        m.valor = valor; m.data = data; if (f.get('forma')) m.forma = f.get('forma');
+        if (m.forma !== 'avista') { delete m.entregue; delete m.troco; }
         if (m.entregue) { if (m.entregue >= valor) m.troco = m.entregue - valor; else { delete m.entregue; delete m.troco; } }
-        salvar(); toast('Pagamento atualizado'); voltar(m.clienteId);
+        salvar(); toast('Pagamento atualizado'); voltar(d.de === 'rec' ? null : m.clienteId);
       };
     },
     editCompra(d) {
       const m = FD().movs.find(x => x.id === d.id); if (!m || m.tipo !== 'compra') return;
-      const edItens = !m.saleId && !m.vendaId && (m.itens || []).length > 0 && m.itens.every(i => i.preco > 0);
-      const lin = edItens ? m.itens.map((i, k) => `<div class="linha"><div class="l-nome"><b>${esc(i.nome)}</b></div>
-          <label>Qtd.<input name="q${k}" inputmode="decimal" value="${String(i.qtd).replace('.', ',')}" required></label>
-          <label>Valor unitário (R$)<input name="p${k}" inputmode="numeric" data-money required value="${inputMoney(i.preco)}"></label></div>`).join('')
-        : `<div class="hint">${m.saleId || m.vendaId ? 'Compra vinda de uma venda: só data e vencimento podem ser editados.' : 'Só data e vencimento podem ser editados.'}</div>`;
+      const manual = !m.saleId && !m.vendaId;
+      const fixos = manual ? (m.itens || []).filter(i => i.preco < 0) : [];
+      const base = manual ? (m.itens || []).filter(i => i.preco >= 0) : [];
+      const lin = it => `<div class="linha le"><label class="l-nome">Mercadoria<input name="n" value="${esc(it.nome)}" placeholder="Nome da mercadoria" required></label>
+          <label>Qtd.<input name="q" inputmode="decimal" value="${String(it.qtd).replace('.', ',')}" required></label>
+          <label>Valor unitário (R$)<input name="p" inputmode="numeric" data-money value="${it.preco ? inputMoney(it.preco) : ''}" placeholder="0,00" required></label>
+          <div class="sub"><span></span><button type="button" class="btn danger sm" data-act="delLinhaE">Remover</button></div></div>`;
+      const corpo = manual
+        ? `<div id="lins" class="form">${base.map(lin).join('')}</div>
+           <button type="button" class="btn ghost" data-act="addLinhaE">+ Adicionar mercadoria</button>
+           ${fixos.length ? `<div class="hint">Desconto da compra mantido: ${fixos.map(i => esc(i.nome) + ' ' + brl(Math.round(i.qtd * i.preco))).join(', ')}</div>` : ''}`
+        : `<div class="hint">Compra vinda de uma venda: só data e vencimento podem ser editados.</div>`;
       abrir('✏️ Editar compra', `
         <form id="fc" class="form">
           <div class="hint">${esc((cli(m.clienteId) || {}).nome || '')}</div>
           <label>Data da compra<input type="date" name="data" value="${m.data}" required></label>
           <label>Vencimento<input type="date" name="venc" value="${m.venc || m.data}" required></label>
-          ${lin}
+          ${corpo}
           <button class="btn green block">Salvar alterações</button>
           <button type="button" class="btn ghost" data-act="voltar" data-id="${m.clienteId}">Cancelar</button>
         </form>`);
       const form = $('#fc');
+      form._lin = () => { const w = document.createElement('div'); w.innerHTML = lin({ nome: '', qtd: 1, preco: 0 }); return w.firstElementChild; };
       form.onsubmit = e => {
         e.preventDefault();
-        const f = new FormData(form), data = f.get('data'), venc = f.get('venc');
+        const data = form.data.value, venc = form.venc.value;
         if (!data || !venc) return toast('Informe as datas');
         if (venc < data) return toast('O vencimento não pode ser antes da compra');
         let itens = m.itens, valor = m.valor;
-        if (edItens) {
-          itens = m.itens.map((i, k) => ({ nome: i.nome, qtd: parseFloat(String(f.get('q' + k)).replace(',', '.')), preco: parseMoney(f.get('p' + k)) }));
-          if (itens.some(i => !(i.qtd > 0) || !(i.preco > 0))) return toast('Informe quantidade e valor de todos os itens');
+        if (manual) {
+          const novos = [...form.querySelectorAll('.le')].map(l => ({ nome: l.querySelector('[name=n]').value.trim(), qtd: parseFloat(String(l.querySelector('[name=q]').value).replace(',', '.')), preco: parseMoney(l.querySelector('[name=p]').value) }));
+          if (!novos.length) return toast('A compra precisa ter ao menos uma mercadoria');
+          if (novos.some(i => !i.nome || !(i.qtd > 0) || !(i.preco > 0))) return toast('Preencha nome, quantidade e valor de todas as mercadorias');
+          itens = novos.concat(fixos);
           valor = itens.reduce((s, i) => s + Math.round(i.qtd * i.preco), 0);
+          if (valor <= 0) return toast('O total da compra deve ser maior que zero');
           const todos = FD().movs.filter(x => x.clienteId === m.clienteId);
           const dev = somar(todos.filter(x => x.tipo === 'compra')) - m.valor + valor, pg = somar(todos.filter(x => x.tipo === 'pagamento'));
           if (dev < pg) return toast('Total menor que o já pago pelo cliente (' + brl(pg) + ')');
         }
         m.data = data; m.venc = venc;
-        if (edItens) { m.itens = itens; m.valor = valor; m.desc = itens.map(i => `${fmtQtd(i.qtd)}x ${i.nome}`).join(', '); }
+        if (manual) { m.itens = itens; m.valor = valor; m.desc = itens.map(i => `${fmtQtd(i.qtd)}x ${i.nome}`).join(', '); }
         salvar(); toast('Compra atualizada'); voltar(m.clienteId);
       };
     },
+    addLinhaE() { const f = $('#fc'); f.querySelector('#lins').appendChild(f._lin()); const n = f.querySelectorAll('.le [name=n]'); n[n.length - 1].focus(); },
+    delLinhaE(d, t) { const f = $('#fc'); if (f.querySelectorAll('.le').length <= 1) return toast('A compra precisa ter ao menos uma mercadoria'); t.closest('.le').remove(); },
     delMov(d) {
       const m = FD().movs.find(x => x.id === d.id); if (!m) return;
       if (m.saleId || m.tipo === 'compra' && m.vendaId) return toast('Esta compra veio de uma venda. Para desfazer, cancele a venda em “Vendas de hoje”.');
