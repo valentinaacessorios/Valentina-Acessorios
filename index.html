@@ -492,9 +492,16 @@ const lsGet=()=>{const n=JSON.parse(localStorage.getItem(LSK));if(n&&Array.isArr
 function fotoSync(prods){return idbQ=idbQ.then(async()=>{if(!idbDb||!idbReady)return;const P=prods||db.prods,want={},put={},del=[];P.forEach(p=>{if(p.foto)want[p.id]=p.foto});
  for(const k in want)if(idbMap[k]!==want[k])put[k]=want[k];for(const k in idbMap)if(!(k in want))del.push(k);
  if(!Object.keys(put).length&&!del.length)return;
- try{await idbSync(idbDb,put,del);Object.assign(idbMap,put);del.forEach(k=>delete idbMap[k]);salvaLocal(true)}catch(e){}}).catch(()=>{})}
-async function fotoInit(){try{idbDb=await idbOpen();const all=await idbAll(idbDb);Object.assign(idbMap,all);db.prods.forEach(p=>{if(!p.foto&&all[p.id])p.foto=all[p.id]});idbReady=true;await fotoSync();salvaLocal(true);rAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}catch(e){idbDb=null}idbHydRes()}
-const salvaLocal=x=>{try{localStorage.setItem(LSK,lsStr(db));if(x!==true)fotoSync()}catch(e){alert('Sem espaço para salvar. Use fotos menores ou remova produtos antigos.')}};
+ try{const ks=Object.keys(put);for(let i=0;i<ks.length;i+=6){const part={};ks.slice(i,i+6).forEach(k=>part[k]=put[k]);await idbSync(idbDb,part,[]);Object.assign(idbMap,part)}
+  if(del.length){await idbSync(idbDb,{},del);del.forEach(k=>delete idbMap[k])}
+  try{localStorage.setItem(LSK,lsStr(db))}catch(e){}}catch(e){window.fotoErro=e&&e.name}}).catch(()=>{})}
+async function fotoInit(){try{idbDb=await idbOpen();const all=await idbAll(idbDb);Object.assign(idbMap,all);db.prods.forEach(p=>{if(!p.foto&&all[p.id])p.foto=all[p.id]});idbReady=true;await fotoSync();salvaLocal(true);limpaLegado();rAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}catch(e){idbDb=null}idbHydRes()}
+const semEsp=()=>alert('Sem espaço para salvar. Use fotos menores ou remova produtos antigos.'+(window.fotoErro?' ('+window.fotoErro+')':''));
+const salvaLocal=x=>{try{localStorage.setItem(LSK,lsStr(db));if(x!==true)fotoSync()}catch(e){
+ /* cheio: passa as fotos para o armazenamento grande primeiro e tenta de novo, sem as fotos no espaço pequeno */
+ if(x!==true&&idbDb&&idbReady)fotoSync().then(()=>{try{localStorage.setItem(LSK,lsStr(db))}catch(e2){semEsp()}});else semEsp()}};
+/* sobra de versões antigas: a chave 'estq1' ainda guardava fotos e ocupava o espaço pequeno; tira só as fotos, os dados ficam */
+function limpaLegado(){try{if(LSK==='estq1')return;const old=localStorage.getItem('estq1');if(!old||old.length<200000)return;const o=JSON.parse(old);if(o&&Array.isArray(o.prods)){o.prods.forEach(p=>{p.foto=''});if(o.cfg)delete o.cfg.logo;localStorage.setItem('estq1',JSON.stringify(o))}}catch(e){}}
 const save=()=>{db.cfg.atualizado=Date.now();salvaLocal();if(window.fbAgenda)fbAgenda()};
 const R=n=>(+n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2528,7 +2535,7 @@ async function fbBaixar(m){fbStatus('Baixando da nuvem...');const d=await fbGet(
  const fotos=(await fbGet('fotos'))||{},logo=d.cfg&&d.cfg.logo?await fbGet('logo'):'';
  d.prods=(d.prods||[]).map(p=>({...p,foto:fotos[p.id]||''}));d.sales=d.sales||[];d.entradas=d.entradas||[];d.cfg=d.cfg||{};d.cfg.donos=d.cfg.donos||[];
  if(logo)d.cfg.logo=logo;else delete d.cfg.logo;d.cfg.atualizado=m.atualizado;
- try{await fotoSync(d.prods);localStorage.setItem(LSK,lsStr(d))}catch(e){throw new Error('Sem espaço neste aparelho para guardar os dados da nuvem.')}
+ try{await fotoSync(d.prods);localStorage.setItem(LSK,lsStr(d))}catch(e){throw new Error('Sem espaço neste aparelho para guardar os dados da nuvem.'+(e&&e.name?' ('+e.name+')':''))}
  FB.set({...FBc(),ok:1,ult:m.atualizado});fbRecarrega()}
 async function fbMesclar(m){fbStatus('Juntando as alterações dos dois aparelhos...');
  const d=await fbGet('dados');if(!d)throw new Error('A nuvem está vazia.');
