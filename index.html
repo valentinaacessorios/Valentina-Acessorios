@@ -2531,7 +2531,7 @@ async function fbBkLista(){const L=$('#fbBkL');L.textContent='Carregando...';
  catch(e){L.textContent='Não foi possível carregar: '+e.message}}
 async function fbBkRestaura(x){if(fbBusy)return alert('Aguarde a sincronização terminar.');
  try{fbStatus('Baixando backup...');const d=await fbGet('backups/'+x);if(!d)throw new Error('Backup vazio.');d.prods=d.prods||[];d.sales=d.sales||[];d.entradas=d.entradas||[];
-  if(dbVazio(d)&&!dbVazio(db))throw new Error('Este backup está vazio (sem produtos e vendas). Nada foi alterado.');
+  if(dbVazio(d))throw new Error('Este backup está vazio (sem produtos e vendas). Nada foi alterado.');
   if(!confirm('Restaurar o backup de '+fbDataBk(x)+'?\n\nNo backup: '+d.prods.length+' produto(s) e '+d.sales.length+' venda(s).\nAgora: '+db.prods.length+' produto(s) e '+db.sales.length+' venda(s).\n\nOs dados atuais serão substituídos, mas antes guardo uma cópia deles na lista ("antes de restaurar").'))return fbStatus('Restauração cancelada.');
   snapLocal('antes de restaurar backup da nuvem');await fbBackupDia(true,'-antes');
   const fotos=(await fbGet('fotos'))||{},cur=new Map(db.prods.map(p=>[p.id,p.foto]));
@@ -2553,7 +2553,7 @@ function fbRecarrega(){/* aplica os dados da nuvem sem sair da tela em que o usu
   const y=window.scrollY,t=window.aba||'inicio';db=n;ajustaVinculos();show(t,true);rLogo();rFb();scrollTo(0,y);fbStatus('Sincronizado às '+agoraH()+'.')}
  catch(e){location.reload()}}
 async function fbBaixar(m){fbStatus('Baixando da nuvem...');const d=await fbGet('dados');if(!d)throw new Error('A nuvem está vazia.');
- if(dbVazio(d)&&!dbVazio(db))throw new Error('A nuvem está sem produtos e vendas, mas este aparelho tem dados. Nada foi apagado. Use "Exportar tudo" para guardar e depois restaure um backup.');
+ if(dbVazio(d))throw new Error(dbVazio(db)?'A nuvem está sem produtos e vendas. Nada foi baixado.':'A nuvem está sem produtos e vendas, mas este aparelho tem dados. Nada foi apagado. Use "Exportar tudo" para guardar e depois restaure um backup.');
  snapLocal('antes de baixar da nuvem');
  const fotos=(await fbGet('fotos'))||{},logo=d.cfg&&d.cfg.logo?await fbGet('logo'):'';
  d.prods=(d.prods||[]).map(p=>({...p,foto:fotos[p.id]||''}));d.sales=d.sales||[];d.entradas=d.entradas||[];d.cfg=d.cfg||{};d.cfg.donos=d.cfg.donos||[];
